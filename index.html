@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=yes">
+	<title>UberDash | Driver View - Real GPS & Customer Tracking</title>
+	<!-- Font Awesome 6 -->
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+	<!-- Leaflet CSS -->
+	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+    }
+
+    body, html {
+      height: 100%;
+      width: 100%;
+      background: #121212;
+      overflow: hidden;
+    }
+
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100%;
+      max-width: 500px;
+      margin: 0 auto;
+      background: #1e1e1e;
+      box-shadow: 0 0 30px rgba(0,0,0,0.7);
+      position: relative;
+    }
+
+    .app-header {
+      background: #000;
+      color: white;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #333;
+      z-index: 10;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .logo {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .logo i {
+      color: #f5a623;
+      margin-right: 6px;
+    }
+
+    .header-badges {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      background: #2a2a2a;
+      padding: 5px 12px;
+      border-radius: 20px;
+      color: #ccc;
+    }
+
+    .badge i {
+      font-size: 0.8rem;
+    }
+
+    .gps-active {
+      color: #4caf50;
+      border: 1px solid #4caf50;
+    }
+
+    .gps-inactive {
+      color: #ff6b6b;
+      border: 1px solid #ff6b6b;
+    }
+
+    .map-wrapper {
+      flex: 1;
+      width: 100%;
+      position: relative;
+      background: #2a2a2a;
+    }
+
+    #map {
+      height: 100%;
+      width: 100%;
+      z-index: 1;
+    }
+
+    .tracking-panel {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(20, 20, 20, 0.92);
+      backdrop-filter: blur(15px);
+      border-top-left-radius: 28px;
+      border-top-right-radius: 28px;
+      padding: 20px 18px 25px;
+      color: #f0f0f0;
+      box-shadow: 0 -8px 30px rgba(0,0,0,0.7);
+      z-index: 5;
+      border-top: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .customer-info {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .customer-details {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .customer-avatar {
+      background: #2a2a2a;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      color: #4a9eff;
+      border: 2px solid #4a9eff;
+    }
+
+    .customer-text h3 {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    .pickup-address {
+      font-size: 0.85rem;
+      color: #aaa;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .customer-rating {
+      background: #2e2e2e;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: #4a9eff;
+    }
+
+    .eta-container {
+      background: #2c2c2c;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .eta-label {
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+
+    .eta-time {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: white;
+    }
+
+    .distance {
+      background: #000;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+
+    .action-buttons {
+      display: flex;
+      gap: 12px;
+      margin-top: 5px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 14px 10px;
+      border-radius: 30px;
+      border: none;
+      font-weight: 600;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: 0.2s;
+      background: #2e2e2e;
+      color: #ddd;
+    }
+
+    .btn-call {
+      background: #1f1f1f;
+    }
+
+    .btn-navigate {
+      background: #1a2a1a;
+      color: #7bed9f;
+    }
+
+    .btn-cancel {
+      background: #3a1c1c;
+      color: #ff7b7b;
+    }
+
+    .simulation-control {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: #888;
+      gap: 10px;
+    }
+
+    .sim-btn {
+      background: #333;
+      border: none;
+      color: white;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-weight: 500;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+
+    .sim-btn.active {
+      background: #f5a623;
+      color: black;
+    }
+
+    .location-warning {
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      right: 15px;
+      background: #ff6b6b;
+      color: white;
+      padding: 12px;
+      border-radius: 12px;
+      font-weight: 600;
+      z-index: 10;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+
+    @media (max-width: 400px) {
+      .tracking-panel {
+        padding: 15px 12px 20px;
+      }
+    }
+</style>
+  </head>
+  <body>
+	<div class="app-container">
+	  <header class="app-header">
+		<div class="logo">
+		  <i class="fas fa-car"></i>WANPIS Uber Service
+		</div>
+		<div class="header-badges">
+		  <div class="badge" id="driverGpsBadge">
+			<i class="fas fa-satellite-dish"></i> <span id="driverGpsText">You GPS</span>
+		  </div>
+		  <div class="badge" id="customerBadge">
+			<i class="fas fa-user"></i> Customer
+		  </div>
+		</div>
+	  </header>
+
+	  <div class="map-wrapper">
+		<div id="map"></div>
+		<div class="location-warning" id="locationWarning">
+		  <i class="fas fa-exclamation-triangle"></i>
+		  <span id="warningText">Enable location to see your position.</span>
+		</div>
+
+		<div class="tracking-panel">
+		  <div class="customer-info">
+			<div class="customer-details">
+			  <div class="customer-avatar">
+				<i class="fas fa-user"></i>
+			  </div>
+			  <div>
+				<h3 id="customerName">Emma R.</h3>
+				<div class="pickup-address" id="pickupAddress">
+				  <i class="fas fa-map-marker-alt"></i> <span>Near you</span>
+				</div>
+			  </div>
+			</div>
+			<div class="customer-rating">
+			  <i class="fas fa-star"></i> <span id="customerRating">4.85</span>
+			</div>
+		  </div>
+
+		  <div class="eta-container">
+			<div>
+			  <div class="eta-label">Arrival at customer</div>
+			  <div class="eta-time" id="etaDisplay">4 min</div>
+			</div>
+			<div class="distance" id="distanceDisplay">
+			  <i class="fas fa-route"></i> 0.8 km
+			</div>
+		  </div>
+
+		  <div class="action-buttons">
+			<button class="btn btn-call" id="callCustomerBtn">
+			  <i class="fas fa-phone"></i> Call
+			</button>
+			<button class="btn btn-navigate" id="navigateBtn">
+			  <i class="fas fa-directions"></i> Navigate
+			</button>
+			<button class="btn btn-cancel" id="cancelRideBtn">
+			  <i class="fas fa-times-circle"></i> Cancel
+			</button>
+		  </div>
+		  <div class="simulation-control">
+			<span><i class="fas fa-satellite-dish"></i> Customer sim:</span>
+			<button class="sim-btn active" id="simulateMoveBtn">▶ Moving</button>
+			<button class="sim-btn" id="simulatePauseBtn">⏸️ Pause</button>
+		  </div>
+		</div>
+	  </div>
+	</div>
+
+	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  (function() {
+    // --- Driver (YOU) with real GPS ---
+    let driverLat = 40.7580;
+    let driverLng = -73.9855;
+    let driverMarker;
+
+    // --- Customer (simulated) ---
+    let customerLat = 40.7484;
+    let customerLng = -73.9857;
+    let customerMarker;
+
+    let routeLine;
+    let map;
+    let geoWatchId = null;
+    let animationInterval = null;
+    let isCustomerMoving = true;
+    let driverGpsActive = false;
+
+    // DOM elements
+    const etaDisplay = document.getElementById('etaDisplay');
+    const distanceDisplay = document.getElementById('distanceDisplay');
+    const customerNameEl = document.getElementById('customerName');
+    const pickupAddressEl = document.getElementById('pickupAddress');
+    const customerRatingEl = document.getElementById('customerRating');
+    const driverGpsBadge = document.getElementById('driverGpsBadge');
+    const driverGpsText = document.getElementById('driverGpsText');
+    const locationWarning = document.getElementById('locationWarning');
+    const warningText = document.getElementById('warningText');
+
+    const customerInfo = {
+      name: '',
+      rating: '4.85',
+      address: '45 W 45th St, New York'
+    };
+
+    function updateCustomerUI() {
+      customerNameEl.textContent = customerInfo.name;
+      customerRatingEl.textContent = customerInfo.rating;
+      pickupAddressEl.innerHTML = `<i class="fas fa-map-marker-alt"></i> ${customerInfo.address}`;
+    }
+
+    function calcDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2) ** 2 +
+                Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) *
+                Math.sin(dLon/2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+
+    function estimateETA(distanceKm) {
+      if (distanceKm < 0.01) return 0;
+      const avgSpeedKmh = 30;
+      return Math.max(1, Math.round((distanceKm / avgSpeedKmh) * 60));
+    }
+
+    function updateETAandDistance() {
+      const dist = calcDistance(driverLat, driverLng, customerLat, customerLng);
+      const distKm = dist.toFixed(2);
+      const etaMinutes = estimateETA(dist);
+      distanceDisplay.innerHTML = `<i class="fas fa-route"></i> ${distKm} km`;
+      if (etaMinutes < 1) {
+        etaDisplay.textContent = 'Arrived!';
+      } else if (etaMinutes === 1) {
+        etaDisplay.textContent = '1 min';
+      } else {
+        etaDisplay.textContent = `${etaMinutes} min`;
+      }
+    }
+
+    function updateRouteLine() {
+      if (routeLine) map.removeLayer(routeLine);
+      routeLine = L.polyline(
+        [[driverLat, driverLng], [customerLat, customerLng]],
+        { color: '#f5a623', weight: 4, opacity: 0.9, dashArray: '10, 8' }
+      ).addTo(map);
+    }
+
+    // Update driver position from real GPS
+    function updateDriverPosition(lat, lng) {
+      driverLat = lat;
+      driverLng = lng;
+      if (driverMarker) driverMarker.setLatLng([lat, lng]);
+      updateRouteLine();
+      updateETAandDistance();
+    }
+
+    // Update customer position (simulated movement toward driver)
+    function updateCustomerPosition(lat, lng) {
+      customerLat = lat;
+      customerLng = lng;
+      if (customerMarker) customerMarker.setLatLng([lat, lng]);
+      updateRouteLine();
+      updateETAandDistance();
+    }
+
+    // Simulate customer walking toward driver (or random small movements)
+    function stepCustomerTowardsDriver() {
+      if (!isCustomerMoving) return;
+
+      const dLat = driverLat - customerLat;
+      const dLng = driverLng - customerLng;
+      const distToGo = Math.sqrt(dLat*dLat + dLng*dLng);
+
+      if (distToGo < 0.00015) {
+        updateCustomerPosition(driverLat, driverLng);
+        return;
+      }
+
+      const stepSize = 0.00015; // slower, like walking
+      const normLat = dLat / distToGo;
+      const normLng = dLng / distToGo;
+
+      let newLat = customerLat + normLat * stepSize;
+      let newLng = customerLng + normLng * stepSize;
+
+      if ((normLat > 0 && newLat > driverLat) || (normLat < 0 && newLat < driverLat)) newLat = driverLat;
+      if ((normLng > 0 && newLng > driverLng) || (normLng < 0 && newLng < driverLng)) newLng = driverLng;
+
+      updateCustomerPosition(newLat, newLng);
+    }
+
+    function startCustomerAnimation() {
+      if (animationInterval) clearInterval(animationInterval);
+      animationInterval = setInterval(stepCustomerTowardsDriver, 1200);
+    }
+
+    function pauseCustomerAnimation() {
+      if (animationInterval) {
+        clearInterval(animationInterval);
+        animationInterval = null;
+      }
+    }
+
+    function setCustomerMoving(moving) {
+      isCustomerMoving = moving;
+      const moveBtn = document.getElementById('simulateMoveBtn');
+      const pauseBtn = document.getElementById('simulatePauseBtn');
+      if (moving) {
+        moveBtn.classList.add('active');
+        pauseBtn.classList.remove('active');
+        if (!animationInterval) startCustomerAnimation();
+      } else {
+        pauseBtn.classList.add('active');
+        moveBtn.classList.remove('active');
+        pauseCustomerAnimation();
+      }
+    }
+
+    // --- GEOLOCATION FOR DRIVER (YOU) ---
+    function geoSuccess(position) {
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+
+      if (!driverGpsActive) {
+        driverGpsActive = true;
+        driverGpsBadge.classList.add('gps-active');
+        driverGpsBadge.classList.remove('gps-inactive');
+        driverGpsText.textContent = 'You (GPS)';
+        locationWarning.style.display = 'none';
+      }
+
+      updateDriverPosition(lat, lng);
+      // Keep map centered on driver
+      map.setView([lat, lng], map.getZoom());
+    }
+
+    function geoError(error) {
+      driverGpsActive = false;
+      driverGpsBadge.classList.add('gps-inactive');
+      driverGpsBadge.classList.remove('gps-active');
+      driverGpsText.textContent = 'GPS off';
+      locationWarning.style.display = 'flex';
+
+      switch(error.code) {
+        case error.PERMISSION_DENIED:
+          warningText.textContent = 'Location denied. Using default driver position.';
+          break;
+        case error.POSITION_UNAVAILABLE:
+          warningText.textContent = 'Location unavailable.';
+          break;
+        case error.TIMEOUT:
+          warningText.textContent = 'Location timeout.';
+          break;
+        default:
+          warningText.textContent = 'GPS error.';
+      }
+    }
+
+    function startDriverGeolocation() {
+      if (!navigator.geolocation) {
+        geoError({ code: 2, message: 'Not supported' });
+        return;
+      }
+      if (geoWatchId) navigator.geolocation.clearWatch(geoWatchId);
+
+      geoWatchId = navigator.geolocation.watchPosition(
+        geoSuccess,
+        geoError,
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
+      );
+    }
+
+    function initMap() {
+      map = L.map('map', {
+        center: [driverLat, driverLng],
+        zoom: 15,
+        zoomControl: false,
+        attributionControl: false
+      });
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19,
+        subdomains: 'abcd'
+      }).addTo(map);
+
+      // Driver icon (you)
+      const driverIcon = L.divIcon({
+        html: '<i class="fas fa-car-side" style="font-size: 34px; color: #f5a623; filter: drop-shadow(0 0 8px black);"></i>',
+        className: 'driver-car-icon',
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+      });
+      driverMarker = L.marker([driverLat, driverLng], { icon: driverIcon }).addTo(map);
+      driverMarker.bindPopup('<b>You (Driver)</b>').openPopup();
+
+      // Customer icon
+      const customerIcon = L.divIcon({
+        html: '<i class="fas fa-user-circle" style="font-size: 32px; color: #4a9eff; filter: drop-shadow(0 0 6px black);"></i>',
+        className: 'customer-icon',
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+      customerMarker = L.marker([customerLat, customerLng], { icon: customerIcon }).addTo(map);
+      customerMarker.bindPopup('<b>Emma R. (Customer)</b>');
+
+      updateRouteLine();
+      updateETAandDistance();
+      updateCustomerUI();
+
+      startDriverGeolocation();
+      startCustomerAnimation();
+      setCustomerMoving(true);
+    }
+
+    function setupEventListeners() {
+      document.getElementById('simulateMoveBtn').addEventListener('click', () => setCustomerMoving(true));
+      document.getElementById('simulatePauseBtn').addEventListener('click', () => setCustomerMoving(false));
+
+      document.getElementById('callCustomerBtn').addEventListener('click', () => {
+        alert(`📞 Calling ${customerInfo.name}...`);
+      });
+
+      document.getElementById('navigateBtn').addEventListener('click', () => {
+        alert('🗺️ Opening navigation to customer location...');
+      });
+
+      document.getElementById('cancelRideBtn').addEventListener('click', () => {
+        if (confirm('Cancel this ride?')) {
+          pauseCustomerAnimation();
+          alert('Ride cancelled.');
+          setCustomerMoving(false);
+        }
+      });
+    }
+
+    window.addEventListener('beforeunload', () => {
+      pauseCustomerAnimation();
+      if (geoWatchId) navigator.geolocation.clearWatch(geoWatchId);
+    });
+
+    initMap();
+    setupEventListeners();
+  })();
+</script>
+  </body>
+</html>
